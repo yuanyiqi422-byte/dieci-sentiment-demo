@@ -1,0 +1,162 @@
+{
+  "task": "contextual_sentiment_consistency",
+  "scale": "1-5 Likert polarity (1=strongly negative, 5=strongly positive)",
+  "note": "Offline demo subset for sentiment / Exact-Match consistency evaluation (not grammar-error detection). Gold = majority-vote style reference labels. Hard locks from thesis: corpus 14987; EM 97.11% = 1443/1486; 43 discordant.",
+  "corpus_hard_locks": {
+    "n_analysis": 14987,
+    "n_base": 6868,
+    "n_reduplicated": 8119,
+    "exact_match": 0.9711,
+    "exact_match_fraction": "1443/1486",
+    "discordant": 43,
+    "welch_t": 2.49,
+    "welch_p": 0.013,
+    "cohens_d_abs": 0.04
+  },
+  "cases": [
+    {
+      "id": "agree_01",
+      "text": "今天天气热乎乎的，整个人都舒服多了。",
+      "target": "热乎乎",
+      "base": "热乎",
+      "morph": "ABB",
+      "form": "reduplicated",
+      "gold_majority": 4,
+      "offline_model_score": 4,
+      "failure_tag": null,
+      "note": "Clear positive warmth; model matches gold."
+    },
+    {
+      "id": "agree_02",
+      "text": "房间打扫得干干净净，看着就安心。",
+      "target": "干干净净",
+      "base": "干净",
+      "morph": "AABB",
+      "form": "reduplicated",
+      "gold_majority": 4,
+      "offline_model_score": 4,
+      "failure_tag": null,
+      "note": "Clear positive evaluation."
+    },
+    {
+      "id": "agree_03",
+      "text": "他这个人假惺惺的，嘴上说得好听。",
+      "target": "假惺惺",
+      "base": "假",
+      "morph": "ABB",
+      "form": "reduplicated",
+      "gold_majority": 2,
+      "offline_model_score": 2,
+      "failure_tag": null,
+      "note": "Clear negative appraisal."
+    },
+    {
+      "id": "agree_04",
+      "text": "日子过得平平淡淡，也没什么特别好或特别坏。",
+      "target": "平平淡淡",
+      "base": "平淡",
+      "morph": "AABB",
+      "form": "reduplicated",
+      "gold_majority": 3,
+      "offline_model_score": 3,
+      "failure_tag": null,
+      "note": "Near-neutral; scale operationalization helps Exact Match."
+    },
+    {
+      "id": "agree_05",
+      "text": "她今天看起来很开心。",
+      "target": "开心",
+      "base": "开心",
+      "morph": "base",
+      "form": "base",
+      "gold_majority": 4,
+      "offline_model_score": 4,
+      "failure_tag": null,
+      "note": "Base-form positive control."
+    },
+    {
+      "id": "agree_06",
+      "text": "这锅汤香喷喷的，邻居都问是什么味道。",
+      "target": "香喷喷",
+      "base": "香",
+      "morph": "ABB",
+      "form": "reduplicated",
+      "gold_majority": 5,
+      "offline_model_score": 5,
+      "failure_tag": null,
+      "note": "Strong positive sensory cue."
+    },
+    {
+      "id": "agree_07",
+      "text": "巷子里臭烘烘的，路过都想捂鼻子。",
+      "target": "臭烘烘",
+      "base": "臭",
+      "morph": "ABB",
+      "form": "reduplicated",
+      "gold_majority": 1,
+      "offline_model_score": 1,
+      "failure_tag": null,
+      "note": "Strong negative sensory cue."
+    },
+    {
+      "id": "agree_08",
+      "text": "手续办得很仔细，没有明显疏漏。",
+      "target": "仔细",
+      "base": "仔细",
+      "morph": "base",
+      "form": "base",
+      "gold_majority": 4,
+      "offline_model_score": 4,
+      "failure_tag": null,
+      "note": "Base-form positive procedural tone."
+    },
+    {
+      "id": "disc_01",
+      "text": "冷冰冰的粉色人民币一下子变成了暖乎乎的粉色美乐蒂，好萌吧。",
+      "target": "冷冰冰",
+      "base": "冷",
+      "morph": "ABB",
+      "form": "reduplicated",
+      "gold_majority": 4,
+      "offline_model_score": 2,
+      "failure_tag": "irony_playful",
+      "note": "Thesis discordant anchor: model 2 vs human gold 4; reduplication is playful, not literal cold."
+    },
+    {
+      "id": "disc_02",
+      "text": "这人傻乎乎的，但大家反而更喜欢跟他玩。",
+      "target": "傻乎乎",
+      "base": "傻",
+      "morph": "ABB",
+      "form": "reduplicated",
+      "gold_majority": 4,
+      "offline_model_score": 2,
+      "failure_tag": "polarity_dilution",
+      "note": "Softening / affectionate use; surface 'silly' cue pulls Likert down."
+    },
+    {
+      "id": "disc_03",
+      "text": "说是普普通通的一天，评论区全是反话夸爆。",
+      "target": "普普通通",
+      "base": "普通",
+      "morph": "AABB",
+      "form": "reduplicated",
+      "gold_majority": 4,
+      "offline_model_score": 3,
+      "failure_tag": "irony",
+      "note": "Irony / community slang framing; mild discordant."
+    },
+    {
+      "id": "disc_04",
+      "text": "假惺惺地祝福？兄弟这是内网梗用法，其实在夸他演技。",
+      "target": "假惺惺",
+      "base": "假",
+      "morph": "ABB",
+      "form": "reduplicated",
+      "gold_majority": 3,
+      "offline_model_score": 2,
+      "failure_tag": "slang_drift",
+      "note": "Internet-slang drift; lexical cue ≠ community intent."
+    }
+  ]
+}
