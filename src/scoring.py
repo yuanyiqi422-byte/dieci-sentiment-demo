@@ -148,7 +148,7 @@ def live_score_text(text: str, target: str) -> dict[str, Any]:
     api_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError(
-            "未检测到 DEEPSEEK_API_KEY。请把 Key 写进项目目录 .env（勿发到聊天）。"
+            "未检测到 API Key。请在侧栏「在线打分」中填写，或改回离线缓存演示。"
         )
     base = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
     model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
@@ -186,7 +186,7 @@ def live_score_text(text: str, target: str) -> dict[str, Any]:
         resp.raise_for_status()
     except requests.exceptions.HTTPError as exc:
         raise RuntimeError(
-            f"在线打分 HTTP {resp.status_code}。请核对 .env 里的 Key / 模型，或改回演示模式。"
+            f"在线打分 HTTP {resp.status_code}。请核对侧栏 Key / 模型，或改回离线缓存演示。"
         ) from exc
     data = resp.json()
     try:

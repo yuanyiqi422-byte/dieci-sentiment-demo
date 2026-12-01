@@ -1,7 +1,8 @@
-"""叠词评测 Demo — HR / 面试官展示页。"""
+"""叠词评测 Demo — 中文叠词情感极性评测工作台。"""
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -50,76 +51,89 @@ st.set_page_config(
 locks = thesis_hard_locks()
 st.title("叠词 · 情感一致性评测")
 st.caption(
-    "60秒演示：①顶栏看全量指标 → ②Badcase 审计台看难例归因与治理方向 "
-    "→ ③需要时再到在线试评实验室。默认演示模式，无需 Key。"
+    "中文叠词情感极性评测工作台 · 覆盖全量基线统计、Badcase 归因审计与构词语义偏移分析"
 )
 st.info(
-    "核心结论：大模型在 14,987 条中文叠词情感打分上整体表现稳定"
-    "（Exact Match 97.11% = 与三人多数票金标准完全一致），但在 43 条分歧样本"
-    "与 22 组词对偏移中，暴露出反讽语境误判、否定词反转漏判及贬词褒用三类盲区。"
+    "核心结论：模型在 14,987 条中文叠词情感评测中整体表现稳定"
+    "（1,486 条人工三人多数票复核 Exact Match 97.11%），但在 43 条分歧样本"
+    "与 22 组词对偏移中，集中暴露出反讽语境误判、否定词反转漏判及贬词褒用三类盲区。"
 )
 
-# KPI 尽量一行完整可见（勿截断 Welch p / |d|）
-st.markdown(
-    f"""
-<div style="display:flex;flex-wrap:nowrap;gap:0.75rem;overflow-x:auto;
-            padding:0.35rem 0 0.6rem 0;font-family:ui-sans-serif,system-ui,sans-serif;">
-  <div style="flex:1;min-width:7.5rem;background:#f7f9fc;border:1px solid #e6ebf2;
-              border-radius:8px;padding:0.55rem 0.7rem;">
-    <div style="font-size:0.78rem;color:#5c6b7a;">分析语料</div>
-    <div style="font-size:1.35rem;font-weight:650;color:#111827;">{locks['n_analysis']:,}</div>
-  </div>
-  <div style="flex:1;min-width:7.5rem;background:#f7f9fc;border:1px solid #e6ebf2;
-              border-radius:8px;padding:0.55rem 0.7rem;">
-    <div style="font-size:0.78rem;color:#5c6b7a;">Exact Match</div>
-    <div style="font-size:1.35rem;font-weight:650;color:#111827;">97.11%</div>
-  </div>
-  <div style="flex:1;min-width:7.5rem;background:#f7f9fc;border:1px solid #e6ebf2;
-              border-radius:8px;padding:0.55rem 0.7rem;">
-    <div style="font-size:0.78rem;color:#5c6b7a;">分歧条数</div>
-    <div style="font-size:1.35rem;font-weight:650;color:#111827;">{locks['discordant_study']}</div>
-  </div>
-  <div style="flex:1;min-width:7.5rem;background:#f7f9fc;border:1px solid #e6ebf2;
-              border-radius:8px;padding:0.55rem 0.7rem;">
-    <div style="font-size:0.78rem;color:#5c6b7a;">Welch&nbsp;p</div>
-    <div style="font-size:1.35rem;font-weight:650;color:#111827;">≈0.013</div>
-  </div>
-  <div style="flex:1;min-width:7.5rem;background:#f7f9fc;border:1px solid #e6ebf2;
-              border-radius:8px;padding:0.55rem 0.7rem;">
-    <div style="font-size:0.78rem;color:#5c6b7a;">|d|</div>
-    <div style="font-size:1.35rem;font-weight:650;color:#111827;">≈0.04</div>
-  </div>
-</div>
-""",
-    unsafe_allow_html=True,
-)
-st.caption(
-    "顶栏=全量硬锁（14,987 · 1,443/1,486 · 43）；下方表格=分层展示抽样，不是把全量重算一遍。"
-)
+# 顶栏 5 KPI：标题 / 数值 / 副标或 help（口径靠 tooltip，勿口语硬锁说明）
+kpi1, kpi2, kpi3, kpi4, kpi5 = st.columns(5)
+with kpi1:
+    st.metric(
+        "全量分析语料",
+        f"{locks['n_analysis']:,}",
+        help="清洗后全量社媒叠词语料规模",
+    )
+with kpi2:
+    st.metric(
+        "Exact Match（人工复核）",
+        "97.11%",
+        delta="1,443 / 1,486 一致",
+        delta_color="off",
+    )
+with kpi3:
+    st.metric(
+        "复核分歧（Badcase）",
+        f"{locks['discordant_study']}",
+        delta="占比 2.89%",
+        delta_color="off",
+    )
+with kpi4:
+    st.metric(
+        "构词偏移检验 (Welch p)",
+        "≈ 0.013",
+        help="基式与叠词情感均分差异显著性检验",
+    )
+with kpi5:
+    st.metric(
+        "效应量 (|d|)",
+        "≈ 0.04",
+        help="统计显著但整体效应量极小，说明偏移呈词对分化",
+    )
 
-# —— 侧边栏：演示/在线 + 三行说明 + 高级参数（只渲染一次）——
+# —— 侧边栏：离线默认 + 口径说明 + 高级参数（只渲染一次）——
 MODE_OFF = "offline"
 MODE_LIVE = "live"
-api_ok = has_api_key()
 
 mode = st.sidebar.radio(
-    "演示 / 在线",
+    "运行模式",
     options=[MODE_OFF, MODE_LIVE],
     index=0,
     format_func=lambda m: (
-        "演示模式（本地缓存，不用 Key）"
-        if m == MODE_OFF
-        else "在线打分（需 Key）"
+        "离线缓存演示（推荐）" if m == MODE_OFF else "在线打分"
     ),
     key="sidebar_mode",
 )
 
-st.sidebar.markdown(
-    "- 金标准＝三人多数票\n"
-    "- 模型分＝大模型情感 1–5 分\n"
-    "- Exact Match＝与金标准完全一致"
-)
-st.sidebar.caption("HR 默认保持演示模式；先看顶栏，再点 Badcase 审计台。")
+ui_api_key = ""
+if mode == MODE_LIVE:
+    ui_api_key = st.sidebar.text_input(
+        "API Key",
+        type="password",
+        value="",
+        placeholder="可选；留空则继续本地缓存演示",
+        help="仅用于本次会话在线打分。留空时页面仍用本地缓存结果完整演示。",
+        key="sidebar_api_key",
+    ).strip()
+    if ui_api_key:
+        os.environ["DEEPSEEK_API_KEY"] = ui_api_key
+
+api_ok = bool(ui_api_key) or has_api_key()
+if mode == MODE_LIVE and not api_ok:
+    st.sidebar.info("当前使用本地缓存结果演示")
+
+# 无 Key 时在线模式回落到离线缓存，保证默认可完整交互
+scoring_mode = mode if (mode == MODE_OFF or api_ok) else MODE_OFF
+
+with st.sidebar.expander("评测口径说明", expanded=False):
+    st.markdown(
+        "- **金标准**：三人多数票\n"
+        "- **模型分**：大模型情感 1–5 分\n"
+        "- **Exact Match**：与金标准完全一致"
+    )
 
 # 高级参数只在此处渲染一次：全局仅 1 个「展示抽样条数」+ 1 个「抽样种子」
 with st.sidebar.expander("高级参数", expanded=False):
@@ -133,7 +147,7 @@ with st.sidebar.expander("高级参数", expanded=False):
         max_value=pool_max,
         value=default_n,
         step=1,
-        help="从审核池分层抽取；全量结果见顶栏。",
+        help="从人工复核池按构词形态分层抽取，用于下方表格与切片；顶栏 KPI 仍为全量口径。",
         key="sidebar_display_n",
     )
     seed = st.number_input(
@@ -142,17 +156,9 @@ with st.sidebar.expander("高级参数", expanded=False):
         max_value=9999,
         value=42,
         step=1,
-        help="同一种子抽同一批。",
+        help="同一种子每次刷新抽出同一批样本，便于复现对照；改种子可换一批展示。",
         key="sidebar_seed",
     )
-    st.caption(
-        "说明：抽样种子决定从全库中抽取哪一批样本（如200条）用于下方展示，"
-        "同一种子每次刷新结果一致（可复现）；顶栏指标为全量锁定结果，"
-        "下方切片与明细仅统计当前抽样批次。"
-    )
-    st.caption(f"API Key：{'已配置' if api_ok else '未配置'}")
-    if mode == MODE_LIVE and not api_ok:
-        st.warning("在线打分需在项目 `.env` 写入 Key（勿贴到聊天）。")
 
 # —— session：展示抽样随侧边栏 N/种子刷新；上传/迷你样本不被覆盖 ——
 load_key = f"display:{display_n}:{seed}"
@@ -237,11 +243,11 @@ def run_batch(cases: list, scoring_mode: str, show_progress: bool = True) -> pd.
     return pd.DataFrame(rows)
 
 
-# 演示模式首屏自动跑一遍
+# 离线（或在线无 Key 回落）首屏自动跑一遍
 if (
     not st.session_state.did_autorun_offline
     and st.session_state.last_batch_df is None
-    and mode == MODE_OFF
+    and scoring_mode == MODE_OFF
     and st.session_state.cases
 ):
     try:
@@ -465,14 +471,11 @@ with tab_overview:
     if not st.session_state.cases:
         st.warning("没有可展示的语料。请检查 data/audit_pool.json，或到「在线试评实验室」上传。")
     elif run:
-        if mode == MODE_LIVE and not api_ok:
-            st.error("未配置 Key。请写入项目 `.env`，或改回演示模式。")
-        else:
-            try:
-                df = run_batch(st.session_state.cases, mode)
-                st.session_state.last_batch_df = df
-            except Exception as exc:  # noqa: BLE001
-                st.error(f"评测失败：{exc}")
+        try:
+            df = run_batch(st.session_state.cases, scoring_mode)
+            st.session_state.last_batch_df = df
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"评测失败：{exc}")
 
     df = st.session_state.last_batch_df
     if df is not None:
@@ -482,7 +485,9 @@ with tab_overview:
             st.warning("没有成功打分的行。")
         else:
             summary = score_case_rows(scored, score_key="model_score")
-            mode_zh = "演示模式" if mode == MODE_OFF else "在线打分"
+            mode_zh = (
+                "离线缓存演示" if scoring_mode == MODE_OFF else "在线打分"
+            )
             st.caption(
                 f"当前抽样 n={summary['n']} · "
                 f"精确匹配率 {summary['exact_match_pct']}% · "
@@ -841,32 +846,29 @@ with tab_lab:
 
         if st.button("试评打分", type="primary", key="lab_score"):
             probe = st.session_state.probe_case or probe
-            if mode == MODE_LIVE and not api_ok:
-                st.error("未配置 Key。请写入项目 `.env`，或改回演示模式。")
-            else:
-                try:
-                    out = score_case(probe, mode)
-                    st.success(
-                        f"模型分（情感 1–5）：**{out['score']}**"
-                        f"{' · 演示缓存' if out['mode'] == 'offline' else ' · 在线'}"
-                    )
-                    exact = int(out["score"]) == int(probe["gold_majority"])
-                    st.write(
-                        f"对照金标准 {probe['gold_majority']}："
-                        f"{'精确匹配' if exact else '不一致'}"
-                    )
-                    # 打分结果旁再次对照原句，避免只看分数忘了句子
-                    _render_probe_context(probe, heading="打分对照原句")
-                    if not exact:
-                        st.caption(
-                            iteration_hint(
-                                probe.get("failure_tag"), case_id=probe.get("id")
-                            )
+            try:
+                out = score_case(probe, scoring_mode)
+                st.success(
+                    f"模型分（情感 1–5）：**{out['score']}**"
+                    f"{' · 离线缓存' if out['mode'] == 'offline' else ' · 在线'}"
+                )
+                exact = int(out["score"]) == int(probe["gold_majority"])
+                st.write(
+                    f"对照金标准 {probe['gold_majority']}："
+                    f"{'精确匹配' if exact else '不一致'}"
+                )
+                # 打分结果旁再次对照原句，避免只看分数忘了句子
+                _render_probe_context(probe, heading="打分对照原句")
+                if not exact:
+                    st.caption(
+                        iteration_hint(
+                            probe.get("failure_tag"), case_id=probe.get("id")
                         )
-                    if out.get("rationale"):
-                        st.caption(out["rationale"])
-                except Exception as exc:  # noqa: BLE001
-                    st.error(f"打分失败：{exc}")
+                    )
+                if out.get("rationale"):
+                    st.caption(out["rationale"])
+            except Exception as exc:  # noqa: BLE001
+                st.error(f"打分失败：{exc}")
 
     with st.expander("上传语料与分层再抽检", expanded=False):
         st.markdown("###### 上传语料")
