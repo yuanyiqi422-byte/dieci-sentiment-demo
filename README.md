@@ -26,6 +26,12 @@
 
 语料 **14,987** · Exact Match **97.11%** = **1443/1486** · **43** discordant · Welch *p*≈0.013 · |*d*|≈0.04
 
+## 公网（Streamlit Community Cloud）
+
+- GitHub（已公开）：https://github.com/yuanyiqi422-byte/dieci-sentiment-demo
+- 部署步骤（含 OAuth 一步）：见 [`SHARE_Streamlit_Cloud.md`](./SHARE_Streamlit_Cloud.md)
+- 预期 URL：`https://dieci-sentiment-demo.streamlit.app`（需本人在 share.streamlit.io 用 GitHub 登录后 Create app）
+
 ## 入口
 
 | 路径 | 作用 |
@@ -35,3 +41,4 @@
 | `data/audit_pool.json` | 审核池 1486（展示抽样来源） |
 | `data/sample_cases.json` | 迷你 12 条 |
 | `.env.example` | Key 模板（无密钥） |
+| `SHARE_Streamlit_Cloud.md` | Community Cloud 部署说明 |
