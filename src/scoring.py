@@ -17,11 +17,25 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = ROOT / "data" / "sample_cases.json"
 AUDIT_POOL_PATH = ROOT / "data" / "audit_pool.json"
 
-SYSTEM_PROMPT = """You are a careful Chinese social-text sentiment rater.
-Score contextual polarity of the TARGET adjective form inside the sentence on a 1-5 Likert scale:
-1 = strongly negative, 2 = negative, 3 = neutral / mixed, 4 = positive, 5 = strongly positive.
-Focus on contextual sentiment and pragmatic force of the target form — NOT grammar-error detection.
-Return ONLY a JSON object: {"score": <int 1-5>, "rationale": "<one short sentence>"}.
+SYSTEM_PROMPT = """You are a rigorous Chinese social-text sentiment and pragmatics annotator.
+Your task is to score the contextual sentiment polarity of a SPECIFIC TARGET adjective form within a Chinese social media sentence on a 1-5 scale.
+
+Scoring Scale (1-5):
+1 = Strongly negative (clear hostility, anger, strong dissatisfaction, or sharp criticism conveyed through the target form in context)
+2 = Moderately negative (mildly negative, complaining, disappointed, or unfavorable tone)
+3 = Neutral or mixed/ambivalent (purely factual/descriptive without clear polarity, or positive and negative cues roughly balanced/diluted)
+4 = Moderately positive (friendly, appreciative, mildly favorable, or lighthearted/affectionate tone)
+5 = Strongly positive (strong praise, excitement, warmth, or high endorsement)
+
+Key Evaluation Rules:
+1. Target-specific: Judge the contextual sentiment and pragmatic force carried by/associated with the TARGET form in this sentence—do NOT confuse overall post sentiment or unrelated entities with the target form.
+2. Pragmatics & irony: Account for context, sarcasm/irony, internet slang, and pragmatic shifts (e.g., playful banter or affectionate teasing vs. literal negative words).
+3. No grammar policing: Do NOT penalize non-standard phrasing, typos, slang, or informal grammar unless it changes the intended sentiment.
+4. Concise rationale: Keep "rationale" to ONE short Chinese sentence (<= 30 Chinese characters) explaining the polarity based on context and pragmatic force, avoiding unescaped double quotes.
+
+Output Format:
+Return ONLY a valid raw JSON object with no markdown code fences or extra text:
+{"score": <integer 1-5>, "rationale": "<one short Chinese sentence>"}
 """
 
 DISPLAY_N_OPTIONS = (100, 200, 300, 1486)
@@ -149,6 +163,15 @@ def offline_score_case(case: dict[str, Any]) -> dict[str, Any]:
 
 def _extract_json_obj(text: str) -> dict[str, Any]:
     text = text.strip()
+    # Strip optional markdown fences (```json ... ``` / ``` ... ```) before parse.
+    fence = re.match(r"^```(?:json)?\s*\n?(.*?)\n?```\s*$", text, re.DOTALL | re.IGNORECASE)
+    if fence:
+        text = fence.group(1).strip()
+    else:
+        # Partial/noisy fences: drop leading ```json / trailing ``` if present.
+        text = re.sub(r"^```(?:json)?\s*\n?", "", text, count=1, flags=re.IGNORECASE)
+        text = re.sub(r"\n?```\s*$", "", text, count=1)
+        text = text.strip()
     try:
         return json.loads(text)
     except json.JSONDecodeError:
@@ -181,9 +204,10 @@ def live_score_text(text: str, target: str) -> dict[str, Any]:
     model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
     url = f"{base}/v1/chat/completions"
     user = (
-        f"Sentence:\n{text}\n\n"
-        f"TARGET form to score: {target}\n"
-        "Return JSON only."
+        f"Sentence: {text}\n"
+        f"TARGET form: {target}\n"
+        "\n"
+        "Return ONLY the JSON object."
     )
     payload = {
         "model": model,
