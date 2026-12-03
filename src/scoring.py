@@ -102,9 +102,25 @@ def load_display_bundle(
     return mini
 
 
-def has_api_key() -> bool:
+def resolve_api_key() -> str:
+    """Host key first (env / Streamlit secrets), then any session override in env."""
     load_dotenv_local()
-    return bool(os.getenv("DEEPSEEK_API_KEY", "").strip())
+    key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        import streamlit as st  # local import: scoring also used offline without Streamlit
+
+        secrets = getattr(st, "secrets", None)
+        if secrets is not None and "DEEPSEEK_API_KEY" in secrets:
+            return str(secrets["DEEPSEEK_API_KEY"]).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def has_api_key() -> bool:
+    return bool(resolve_api_key())
 
 
 def offline_score_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -144,13 +160,24 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
 
 
 def live_score_text(text: str, target: str) -> dict[str, Any]:
-    load_dotenv_local()
-    api_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+    api_key = resolve_api_key()
     if not api_key:
         raise RuntimeError(
-            "未检测到 API Key。请在侧栏「在线打分」中填写，或改回离线缓存演示。"
+            "未检测到演示方 API Key。请在 Streamlit Secrets / .env 配置 DEEPSEEK_API_KEY，或改回离线缓存演示。"
         )
     base = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    try:
+        import streamlit as st
+
+        secrets = getattr(st, "secrets", None)
+        if secrets is not None:
+            if not base or base == "https://api.deepseek.com":
+                base = str(secrets.get("DEEPSEEK_BASE_URL", base)).rstrip("/")
+            model_override = secrets.get("DEEPSEEK_MODEL", "")
+            if model_override:
+                os.environ.setdefault("DEEPSEEK_MODEL", str(model_override))
+    except Exception:
+        pass
     model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
     url = f"{base}/v1/chat/completions"
     user = (
@@ -186,7 +213,7 @@ def live_score_text(text: str, target: str) -> dict[str, Any]:
         resp.raise_for_status()
     except requests.exceptions.HTTPError as exc:
         raise RuntimeError(
-            f"在线打分 HTTP {resp.status_code}。请核对侧栏 Key / 模型，或改回离线缓存演示。"
+            f"在线打分 HTTP {resp.status_code}。请核对 Secrets 中的 Key / 模型，或改回离线缓存演示。"
         ) from exc
     data = resp.json()
     try:

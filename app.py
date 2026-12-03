@@ -108,22 +108,58 @@ mode = st.sidebar.radio(
     key="sidebar_mode",
 )
 
+# 优先用演示方配置的 Key（Streamlit Secrets / .env），访客不必填写
+try:
+    _secret_key = str(st.secrets.get("DEEPSEEK_API_KEY", "")).strip()
+except Exception:
+    _secret_key = ""
+if _secret_key and not os.getenv("DEEPSEEK_API_KEY", "").strip():
+    os.environ["DEEPSEEK_API_KEY"] = _secret_key
+try:
+    _secret_base = str(st.secrets.get("DEEPSEEK_BASE_URL", "")).strip()
+    _secret_model = str(st.secrets.get("DEEPSEEK_MODEL", "")).strip()
+except Exception:
+    _secret_base, _secret_model = "", ""
+if _secret_base:
+    os.environ.setdefault("DEEPSEEK_BASE_URL", _secret_base)
+if _secret_model:
+    os.environ.setdefault("DEEPSEEK_MODEL", _secret_model)
+
+host_key_ok = has_api_key()
 ui_api_key = ""
 if mode == MODE_LIVE:
-    ui_api_key = st.sidebar.text_input(
-        "API Key",
-        type="password",
-        value="",
-        placeholder="可选；留空则继续本地缓存演示",
-        help="仅用于本次会话在线打分。留空时页面仍用本地缓存结果完整演示。",
-        key="sidebar_api_key",
-    ).strip()
-    if ui_api_key:
-        os.environ["DEEPSEEK_API_KEY"] = ui_api_key
+    if host_key_ok:
+        st.sidebar.success("在线打分：演示方已配置 Key，访客无需填写")
+        with st.sidebar.expander("高级：自备 Key（可选覆盖）", expanded=False):
+            ui_api_key = st.text_input(
+                "临时覆盖 API Key",
+                type="password",
+                value="",
+                placeholder="一般留空即可",
+                help="仅当你要用自己的额度覆盖演示方 Key 时填写。",
+                key="sidebar_api_key",
+            ).strip()
+            if ui_api_key:
+                os.environ["DEEPSEEK_API_KEY"] = ui_api_key
+    else:
+        st.sidebar.warning(
+            "未检测到演示方 Key。请在 Streamlit Cloud → Settings → Secrets 配置 "
+            "`DEEPSEEK_API_KEY`，或暂时使用离线缓存演示。"
+        )
+        with st.sidebar.expander("临时填写 API Key", expanded=True):
+            ui_api_key = st.text_input(
+                "API Key",
+                type="password",
+                value="",
+                placeholder="本地调试可填；公网请改用 Secrets",
+                key="sidebar_api_key",
+            ).strip()
+            if ui_api_key:
+                os.environ["DEEPSEEK_API_KEY"] = ui_api_key
 
-api_ok = bool(ui_api_key) or has_api_key()
+api_ok = has_api_key()
 if mode == MODE_LIVE and not api_ok:
-    st.sidebar.info("当前使用本地缓存结果演示")
+    st.sidebar.info("当前回退为本地缓存结果演示")
 
 # 无 Key 时在线模式回落到离线缓存，保证默认可完整交互
 scoring_mode = mode if (mode == MODE_OFF or api_ok) else MODE_OFF
